@@ -1,0 +1,13 @@
+node_modules/
+client/dist/
+renderer/.venv/
+renderer/__pycache__/
+renderer/tests/__pycache__/
+renderer/boundaries/**
+!renderer/boundaries/.gitkeep
+output/**
+!output/.gitkeep
+*.grib2
+*.pyc
+.DS_Store
+.env
