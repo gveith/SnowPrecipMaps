@@ -23,6 +23,7 @@ type Manifest = {
   runId: string;
   area: string;
   outdated?: boolean;
+  source?: "api" | "assets";
   domains: Record<string, { frames: Frame[] }>;
 };
 
@@ -64,18 +65,45 @@ function formatInit(iso: string): string {
   return `${parts.hour} ${parts.weekday} ${parts.month} ${parts.day} PT`;
 }
 
-async function fetchManifest(apiBase: string, area: string): Promise<Manifest> {
-  const response = await fetch(`${apiBase}/manifest?area=${encodeURIComponent(area)}`);
-  const body = (await response.json()) as Manifest & ApiError;
-  if (!response.ok) {
-    const message = body.error?.message ?? "Map not available yet";
-    throw new Error(message);
-  }
-  return body;
+function withOutdated(manifest: Manifest, source: "api" | "assets"): Manifest {
+  const runTime = Date.parse(manifest.run);
+  const outdated =
+    manifest.outdated ?? (Number.isFinite(runTime) && Date.now() - runTime > 18 * 60 * 60 * 1000);
+  return { ...manifest, outdated, source };
 }
 
-function frameUrl(apiBase: string, area: string, runId: string, file: string): string {
-  return `${apiBase}/frame/${encodeURIComponent(area)}/${encodeURIComponent(runId)}/${encodeURIComponent(file)}`;
+async function fetchAssetManifest(area: string): Promise<Manifest> {
+  const latestResponse = await fetch(`/__cursor/assets/${encodeURIComponent(area)}/latest.json`);
+  if (!latestResponse.ok) throw new Error("Map not available yet");
+  const latest = (await latestResponse.json()) as { runId?: string };
+  if (!latest.runId) throw new Error("Map not available yet");
+  const manifestResponse = await fetch(
+    `/__cursor/assets/${encodeURIComponent(area)}/${encodeURIComponent(latest.runId)}/manifest.json`,
+  );
+  if (!manifestResponse.ok) throw new Error("Map not available yet");
+  const manifest = (await manifestResponse.json()) as Manifest;
+  return withOutdated(manifest, "assets");
+}
+
+async function fetchManifest(apiBase: string, area: string): Promise<Manifest> {
+  try {
+    return await fetchAssetManifest(area);
+  } catch {
+    const response = await fetch(`${apiBase}/manifest?area=${encodeURIComponent(area)}`);
+    const body = (await response.json()) as Manifest & ApiError;
+    if (!response.ok) {
+      const message = body.error?.message ?? "Map not available yet";
+      throw new Error(message);
+    }
+    return withOutdated(body, "api");
+  }
+}
+
+function frameUrl(manifest: Manifest, apiBase: string, area: string, file: string): string {
+  if (manifest.source === "assets") {
+    return `/__cursor/assets/${encodeURIComponent(area)}/${encodeURIComponent(manifest.runId)}/${encodeURIComponent(file)}`;
+  }
+  return `${apiBase}/frame/${encodeURIComponent(area)}/${encodeURIComponent(manifest.runId)}/${encodeURIComponent(file)}`;
 }
 
 export function SevenDaySnowPrecipMap({ area, apiBase }: { area: string; apiBase: string }) {
@@ -112,7 +140,7 @@ export function SevenDaySnowPrecipMap({ area, apiBase }: { area: string; apiBase
   const current = frames[Math.min(frameIndex, lastIndex)];
   const currentFile = current?.[product]?.file;
   const currentSrc =
-    manifest && currentFile ? frameUrl(apiBase, area, manifest.runId, currentFile) : null;
+    manifest && currentFile ? frameUrl(manifest, apiBase, area, currentFile) : null;
 
   useEffect(() => {
     if (!currentSrc) return;
@@ -133,7 +161,7 @@ export function SevenDaySnowPrecipMap({ area, apiBase }: { area: string; apiBase
       for (const frame of frames) {
         const file = frame[product].file;
         const image = new Image();
-        image.src = frameUrl(apiBase, area, manifest.runId, file);
+        image.src = frameUrl(manifest, apiBase, area, file);
       }
     }, 0);
     return () => window.clearTimeout(handle);

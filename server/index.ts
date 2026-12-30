@@ -19,7 +19,8 @@ const port = Number(process.env.PORT ?? 3000);
 const outputDir = process.env.SNOW_PRECIP_OUTPUT
   ? path.resolve(process.env.SNOW_PRECIP_OUTPUT)
   : path.join(projectRoot, "output");
-const jobEnabled = process.env.SNOW_PRECIP_JOB_ENABLED !== "0";
+const pythonPath = defaultPythonPath();
+const jobEnabled = process.env.SNOW_PRECIP_JOB_ENABLED !== "0" && existsSync(pythonPath);
 const version = JSON.parse(readFileSync(path.join(projectRoot, "package.json"), "utf8")).version as string;
 
 const store = new LocalDiskStore(outputDir);
@@ -48,7 +49,7 @@ app.use((req, res, next) => {
 const job = startSnowPrecipJob({
   store,
   outputDir,
-  pythonPath: defaultPythonPath(),
+  pythonPath,
   jobEnabled,
 });
 
@@ -96,7 +97,7 @@ app.use(
   createSnowPrecipRouter({
     store,
     outputDir,
-    pythonPath: defaultPythonPath(),
+    pythonPath,
   }),
 );
 
@@ -117,6 +118,10 @@ app.use((req, res, next) => {
 async function attachClient(): Promise<void> {
   const clientRoot = path.join(projectRoot, "client");
   const dist = path.join(clientRoot, "dist");
+  const publishedAssets = path.join(clientRoot, "public", "__cursor", "assets");
+  if (existsSync(publishedAssets)) {
+    app.use("/__cursor/assets", express.static(publishedAssets));
+  }
   if (process.env.NODE_ENV === "production" && existsSync(path.join(dist, "index.html"))) {
     app.use(express.static(dist));
     app.get("*", (_req, res) => {

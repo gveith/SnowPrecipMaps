@@ -1,5 +1,6 @@
 node_modules/
 client/dist/
+dist/
 renderer/.venv/
 renderer/__pycache__/
 renderer/tests/__pycache__/
@@ -7,6 +8,9 @@ renderer/boundaries/**
 !renderer/boundaries/.gitkeep
 output/**
 !output/.gitkeep
+client/public/__cursor/assets/**
+!client/public/__cursor/assets/.gitkeep
+client/.vite/
 *.grib2
 *.pyc
 .DS_Store
