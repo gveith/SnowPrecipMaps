@@ -117,7 +117,8 @@ app.use((req, res, next) => {
 
 async function attachClient(): Promise<void> {
   const clientRoot = path.join(projectRoot, "client");
-  const dist = path.join(clientRoot, "dist");
+  const distCandidates = [path.join(projectRoot, "dist"), path.join(clientRoot, "dist")];
+  const dist = distCandidates.find((candidate) => existsSync(path.join(candidate, "index.html"))) ?? distCandidates[0];
   const publishedAssets = path.join(clientRoot, "public", "__cursor", "assets");
   if (existsSync(publishedAssets)) {
     app.use("/__cursor/assets", express.static(publishedAssets));

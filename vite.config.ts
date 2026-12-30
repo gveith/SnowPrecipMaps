@@ -5,7 +5,8 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "tailwindcss";
 import autoprefixer from "autoprefixer";
 
-const clientDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "client");
+const projectRoot = path.dirname(fileURLToPath(import.meta.url));
+const clientDir = path.join(projectRoot, "client");
 
 export default defineConfig({
   root: clientDir,
@@ -19,7 +20,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: path.join(clientDir, "dist"),
+    outDir: path.join(projectRoot, "dist"),
     emptyOutDir: true,
   },
 });
